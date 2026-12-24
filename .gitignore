@@ -1,0 +1,20 @@
+# dependencies
+node_modules/
+
+# build
+dist/
+.astro/
+
+# wrangler / local D1
+.wrangler/
+.mf/
+.cache/
+
+# env
+.env
+.env.*
+.dev.vars
+
+# logs / os
+npm-debug.log*
+.DS_Store

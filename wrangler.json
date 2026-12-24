@@ -1,0 +1,12 @@
+{
+  "name": "doge-dash-leaderboard",
+  "compatibility_date": "2025-04-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "doge_dash_leaderboard",
+      "database_id": "0",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
