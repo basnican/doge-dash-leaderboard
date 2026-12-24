@@ -1,0 +1,334 @@
+---
+import { getDb } from "../lib/http";
+import { withBase } from "../lib/paths";
+import { fetchTopScores, type PublicScore } from "../lib/scores";
+
+export const prerender = false;
+
+const scoresApi = withBase("api/scores");
+
+let scores: PublicScore[] = [];
+let total = 0;
+let loadError = false;
+
+const db = getDb(Astro.locals);
+if (db) {
+  try {
+    const payload = await fetchTopScores(db, 25);
+    scores = payload.scores;
+    total = payload.total;
+  } catch {
+    loadError = true;
+  }
+} else {
+  loadError = true;
+}
+
+function formatWhen(createdAt: number): string {
+  return new Date(createdAt).toISOString().replace("T", " ").replace(/\.\d+Z$/, " UTC");
+}
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Doge Dash Leaderboard – MiniTechBits</title>
+    <meta
+      name="description"
+      content="Public Doge Dash high scores from MiniTechBits. Play the endless neon runner and climb the board."
+    />
+    <link rel="icon" href={withBase("favicon.svg")} type="image/svg+xml" />
+    <style is:global>
+      :root {
+        --bg: #07070d;
+        --text: #ffffff;
+        --cyan: #00f0ff;
+        --magenta: #ff00ff;
+        --muted: #9aa3b5;
+        --panel: #0d0d18;
+        --line: rgba(0, 240, 255, 0.28);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background:
+          radial-gradient(1200px 500px at 10% -10%, rgba(255, 0, 255, 0.16), transparent 55%),
+          radial-gradient(900px 420px at 100% 0%, rgba(0, 240, 255, 0.14), transparent 50%),
+          var(--bg);
+        color: var(--text);
+        font-family: "Segoe UI", "Trebuchet MS", sans-serif;
+      }
+
+      body {
+        padding: 2rem 1rem 3rem;
+      }
+
+      main {
+        width: min(760px, 100%);
+        margin: 0 auto;
+      }
+
+      .kicker {
+        margin: 0 0 0.4rem;
+        color: var(--cyan);
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        font-size: 0.75rem;
+      }
+
+      h1 {
+        margin: 0 0 0.6rem;
+        font-size: clamp(1.8rem, 5vw, 2.8rem);
+        line-height: 1.1;
+        text-shadow: 0 0 18px rgba(0, 240, 255, 0.35);
+      }
+
+      .lede {
+        margin: 0 0 1.4rem;
+        color: var(--muted);
+        max-width: 42rem;
+      }
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 1rem;
+      }
+
+      .stats {
+        color: var(--cyan);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .actions {
+        display: flex;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+      }
+
+      a.play,
+      button.refresh {
+        appearance: none;
+        border: 1px solid var(--cyan);
+        background: transparent;
+        color: var(--text);
+        text-decoration: none;
+        padding: 0.55rem 0.9rem;
+        font: inherit;
+        cursor: pointer;
+        box-shadow: 0 0 12px rgba(0, 240, 255, 0.18);
+      }
+
+      a.play {
+        border-color: var(--magenta);
+        box-shadow: 0 0 12px rgba(255, 0, 255, 0.2);
+      }
+
+      a.play:hover,
+      button.refresh:hover,
+      a.play:focus-visible,
+      button.refresh:focus-visible {
+        outline: 2px solid var(--cyan);
+        outline-offset: 2px;
+      }
+
+      .panel {
+        background: color-mix(in srgb, var(--panel) 88%, black);
+        border: 1px solid var(--line);
+        box-shadow: 0 0 30px rgba(0, 240, 255, 0.08);
+        overflow: hidden;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      th,
+      td {
+        padding: 0.75rem 0.9rem;
+        text-align: left;
+      }
+
+      th {
+        color: var(--magenta);
+        font-size: 0.78rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        border-bottom: 1px solid var(--line);
+      }
+
+      td {
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        font-variant-numeric: tabular-nums;
+      }
+
+      tbody tr:nth-child(1) td {
+        color: var(--cyan);
+      }
+
+      .empty,
+      .error {
+        padding: 1.4rem 0.9rem;
+        color: var(--muted);
+      }
+
+      .error {
+        color: #ff8ad8;
+      }
+
+      footer {
+        margin-top: 1.2rem;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
+      @media (max-width: 560px) {
+        .col-when {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="kicker">MiniTechBits</p>
+      <h1>Doge Dash Leaderboard</h1>
+      <p class="lede">
+        Shared public high scores for the endless neon runner. Scores land here automatically
+        when a run ends in the game.
+      </p>
+
+      <div class="toolbar">
+        <div class="stats">
+          Total runs: <span id="total-runs">{total}</span>
+        </div>
+        <div class="actions">
+          <a class="play" href="https://www.minitechbits.com/doge">Play Doge Dash</a>
+          <button class="refresh" id="refresh-btn" type="button">Refresh</button>
+        </div>
+      </div>
+
+      <section class="panel" aria-live="polite">
+        {
+          loadError ? (
+            <p class="error" id="status-msg">Leaderboard data is temporarily unavailable.</p>
+          ) : scores.length === 0 ? (
+            <p class="empty" id="status-msg">No runs yet. Be the first Doge on the board.</p>
+          ) : (
+            <p class="empty" id="status-msg" hidden></p>
+          )
+        }
+        <table id="score-table" hidden={scores.length === 0}>
+          <thead>
+            <tr>
+              <th scope="col" class="col-rank">Rank</th>
+              <th scope="col" class="col-name">Name</th>
+              <th scope="col" class="col-when">When</th>
+              <th scope="col" class="col-score">Score</th>
+            </tr>
+          </thead>
+          <tbody id="score-body">
+            {
+              scores.map((entry) => (
+                <tr>
+                  <td class="col-rank">{entry.rank}</td>
+                  <td class="col-name">{entry.name}</td>
+                  <td class="col-when">{formatWhen(entry.createdAt)}</td>
+                  <td class="col-score">{entry.score}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </section>
+
+      <footer>Much rank. Very score. Wow.</footer>
+    </main>
+
+    <script define:vars={{ scoresApi }}>
+      const statusMsg = document.getElementById("status-msg");
+      const table = document.getElementById("score-table");
+      const tbody = document.getElementById("score-body");
+      const totalEl = document.getElementById("total-runs");
+      const refreshBtn = document.getElementById("refresh-btn");
+
+      function formatWhen(createdAt) {
+        return new Date(createdAt).toISOString().replace("T", " ").replace(/\.\d+Z$/, " UTC");
+      }
+
+      function renderScores(payload) {
+        const scores = Array.isArray(payload.scores) ? payload.scores : [];
+        totalEl.textContent = String(payload.total ?? 0);
+        tbody.replaceChildren();
+
+        if (scores.length === 0) {
+          table.hidden = true;
+          statusMsg.hidden = false;
+          statusMsg.className = "empty";
+          statusMsg.textContent = "No runs yet. Be the first Doge on the board.";
+          return;
+        }
+
+        table.hidden = false;
+        statusMsg.hidden = true;
+        statusMsg.textContent = "";
+
+        for (const entry of scores) {
+          const row = document.createElement("tr");
+
+          const rank = document.createElement("td");
+          rank.className = "col-rank";
+          rank.textContent = String(entry.rank ?? "");
+
+          const name = document.createElement("td");
+          name.className = "col-name";
+          name.textContent = String(entry.name ?? "");
+
+          const when = document.createElement("td");
+          when.className = "col-when";
+          when.textContent = formatWhen(Number(entry.createdAt) || 0);
+
+          const score = document.createElement("td");
+          score.className = "col-score";
+          score.textContent = String(entry.score ?? "");
+
+          row.append(rank, name, when, score);
+          tbody.append(row);
+        }
+      }
+
+      async function refreshScores() {
+        refreshBtn.disabled = true;
+        try {
+          const response = await fetch(`${scoresApi}?t=${Date.now()}`, {
+            headers: { Accept: "application/json" },
+            cache: "no-store",
+          });
+          if (!response.ok) throw new Error("refresh failed");
+          renderScores(await response.json());
+        } catch {
+          statusMsg.hidden = false;
+          statusMsg.className = "error";
+          statusMsg.textContent = "Could not refresh scores. Try again.";
+        } finally {
+          refreshBtn.disabled = false;
+        }
+      }
+
+      refreshBtn.addEventListener("click", refreshScores);
+      refreshScores();
+    </script>
+  </body>
+</html>
